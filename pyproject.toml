@@ -14,7 +14,7 @@ keywords = ["mycroft", "ovos", "plugin", "wake", "word", "hotword", "local-wake"
 dependencies = [
     "onnxruntime>=1.20",
     "numpy",
-    "ovos-plugin-manager>=2.1.0,<3.0.0",
+    "ovos-plugin-manager>=2.1.0",
     "ovos-utils>=0.0.14,<1.0.0",
 ]
 
