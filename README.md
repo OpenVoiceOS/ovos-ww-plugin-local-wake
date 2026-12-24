@@ -1,81 +1,119 @@
 # ovos-ww-plugin-local-wake
+<!-- agent-hint
+covers: install, recordings, mycroft.conf configuration and one Python example of the local-wake wake-word plugin
+source: ovos_ww_plugin_local_wake/__init__.py, ovos_ww_plugin_local_wake/inference.py, pyproject.toml, test/test_e2e.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-An OVOS wake-word plugin for [local-wake](https://github.com/st-matskevich/local-wake). You give it 3 or 4 recordings of a wake word, and it detects that word. It needs no training.
+This [OpenVoiceOS](https://github.com/OpenVoiceOS) wake-word plugin detects a wake word that you record. Record the word 3 or 4 times. The plugin needs no training.
 
-The plugin turns the last second or two of audio into frames of Google's speech-embedding model and compares them with the frames of your recordings by dynamic time warping (DTW). A detection is a DTW distance below 0.16 to any recording.
+The method comes from [local-wake](https://github.com/st-matskevich/local-wake). The plugin turns the last seconds of audio into frames of Google's speech-embedding model. It compares them with the frames of your recordings by dynamic time warping (DTW). A detection is a DTW distance below 0.16 to one of the recordings.
 
 ## Install
 
+The package has only prerelease versions, so the command needs `--prerelease=allow`.
+
 ```bash
-pip install --pre ovos-ww-plugin-local-wake
+uv pip install --prerelease=allow ovos-ww-plugin-local-wake
 ```
 
-The plugin needs only `onnxruntime` and `numpy`, and carries the 2.4 MB speech-embedding model. It does not install PyTorch, librosa or sounddevice.
+Run the command in the environment that runs the OpenVoiceOS listener, then restart OpenVoiceOS.
 
-## Recordings
+The package holds the 2.4 MB speech-embedding model, and the plugin needs no network to run. It depends on `onnxruntime`, `numpy`, `ovos-plugin-manager` and `ovos-utils`.
 
-Record the wake word 3 or 4 times, with the microphone and in the room that the device uses. Save each recording as a 16-bit WAV file, one wake word per file. Any sample rate works. For example, on Linux:
+## Record the wake word
+
+Record with the microphone of the device, in the room of the device. Put one wake word in each 16-bit PCM WAV file, and nothing else. For example, on Linux:
 
 ```bash
+mkdir -p ~/wakewords/hey_computer
 arecord -d 2 -r 16000 -c 1 -f S16_LE ~/wakewords/hey_computer/1.wav
 ```
 
-The plugin cuts the silence before and after the word when it loads the recordings. A recording must hold only the wake word: other sounds in it become part of the match.
+Run `arecord` again for `2.wav` and `3.wav`. [Recordings](docs/recordings.md) tells what the plugin does with each file.
 
 ## Configuration
 
+Add this to `mycroft.conf`:
+
 ```json
-"hotwords": {
-  "hey_computer": {
-    "module": "ovos-ww-plugin-local-wake",
-    "samples": "~/wakewords/hey_computer",
-    "listen": true
+{
+  "listener": {"wake_word": "hey_computer"},
+  "hotwords": {
+    "hey_computer": {
+      "module": "ovos-ww-plugin-local-wake",
+      "samples": "~/wakewords/hey_computer",
+      "listen": true
+    }
   }
-},
-"listener": {"wake_word": "hey_computer"}
+}
 ```
 
-| Key | Default | Meaning |
+The plugin reads these keys from the entry of the wake word, under `hotwords`:
+
+| Key | Default | Effect |
 |---|---|---|
-| `samples` | required | Folder or list of WAV recordings of the wake word |
-| `threshold` | `0.16` | Largest DTW distance for a detection |
-| `buffer_seconds` | longest recording + 0.25 s | Audio compared with the recordings, at least 0.775 s |
-| `hop_seconds` | `0.25` | Audio between two comparisons |
-| `silence_db` | `20` | A buffer this many dB quieter than the recordings is not compared |
+| `samples` | required | A folder of WAV recordings of the wake word, or a list of WAV paths |
+| `threshold` | `0.16` | A DTW distance below this value is a detection |
+| `buffer_seconds` | longest recording + 0.25 s, at least 0.775 s | Length of the audio that the plugin compares with the recordings |
+| `hop_seconds` | `0.25` | New audio between two comparisons |
+| `silence_db` | `20` | The plugin skips a buffer that is more than this many dB quieter than the quietest recording |
 
-The best threshold depends on the recordings and the microphone. A lower value gives fewer false detections and more misses. The local-wake benchmark found optimal thresholds between 0.14 and 0.21.
+A lower `threshold` gives fewer false detections and more misses. The best value depends on the recordings and the microphone.
 
-## Measured results
+The listener also reads keys of the entry. It enables the entry that `listener.wake_word` names. For a second wake word, set `"active": true` and `"listen": true` in its entry.
 
-Each clip was streamed through the plugin with 1 s of silence before and after it, in chunks of 1024 samples, with the default settings.
+## Example
 
-With 4 synthetic "alexa" recordings ([synthetic-wakewords](https://huggingface.co/datasets/OpenVoiceOS/synthetic-wakewords)) as references:
+This script uses the test recordings of the repository, so run it from a clone. It gives two "okay rhasspy" recordings to the engine, then streams a third one.
 
-| Clips | Detected |
+```python
+from pathlib import Path
+
+import numpy as np
+
+from ovos_ww_plugin_local_wake import LocalWakeHotwordPlugin, read_wav
+
+clips = Path("test/clips/okay_rhasspy")
+samples = [str(clips / "okay-rhasspy-01.wav"), str(clips / "okay-rhasspy-02.wav")]
+engine = LocalWakeHotwordPlugin("okay rhasspy", {"samples": samples})
+
+audio = np.pad(read_wav(str(clips / "okay-rhasspy-00.wav")), 8000)  # 0.5 s of silence on each side
+pcm = (audio * 32767).astype(np.int16).tobytes()
+
+detected = False
+for i in range(0, len(pcm), 2048):
+    engine.update(pcm[i:i + 2048])
+    detected = engine.found_wake_word() or detected
+print(detected)
+```
+
+```text
+True
+```
+
+`test/test_e2e.py` asserts this result.
+
+## Documentation
+
+| Page | What you get there |
 |---|---|
-| 116 other synthetic "alexa" | 116 |
-| 300 one-second speech clips ([not-wake-words-speech-en](https://huggingface.co/datasets/TigreGotico/not-wake-words-speech-en)) | 1 |
-| 60 human "athena" ([community dataset](https://huggingface.co/datasets/OpenVoiceOS/ovos-community-wakewords-dataset)) | 0 |
-| 120 human "computer" | 0 |
-| 120 synthetic "hey computer" | 0 |
+| [Recordings](docs/recordings.md) | How the plugin prepares each file, and the messages that it logs |
+| [Detection](docs/detection.md) | How the plugin decides a detection, and how to set the threshold |
+| [Python](docs/python.md) | The engine class and the functions that it uses |
+| [OVOS technical manual: wake-word plugins](https://openvoiceos.github.io/beta-technical-manual/wake-word-plugins/) | The other wake-word plugins, and the keys that the listener reads |
 
-With 2 of the 3 "okay rhasspy" recordings from rhasspy-wake-raven as references, the third gives a distance of 0.15 and speech clips give 0.24 or more.
-
-Noisy recordings do not work. With 4 human recordings from the community dataset as references, the speech clips matched as well as the wake word at every threshold from 0.12 to 0.20. Those recordings are 1.5 to 4 s long, and their background noise is only about 20 dB below the voice, so the noise becomes part of the match. Make your recordings in a quiet room, close to the microphone, with only the wake word in each file. The plugin logs a warning when a recording holds more than 2.5 s of sound.
-
-300 one-second speech clips are not enough to estimate false activations per hour. Measure on your own audio before you use a wake word.
-
-## Limits
-
-- local-wake matches one voice best. The upstream benchmark reports 98.6% detection for the speaker who made the recordings and 81.9% for other speakers, on clean audio.
-- The speech-embedding model needs 0.775 s of audio. A shorter wake word is compared together with the sound around it.
-- Each comparison runs the model over the whole buffer. Increase `hop_seconds` on slow hardware.
+Report problems at [the issue tracker](https://github.com/OpenVoiceOS/ovos-ww-plugin-local-wake/issues).
 
 ## Credits
 
-local-wake is by Stanislau Matskevich, MIT. The speech-embedding model is by Google, Apache-2.0. See [NOTICE](NOTICE) for the changes.
+local-wake is by Stanislau Matskevich, MIT. The speech-embedding model is by Google, Apache-2.0. [NOTICE](NOTICE) lists the changes to the local-wake method.
 
-Report problems at [the issue tracker](https://github.com/OpenVoiceOS/ovos-ww-plugin-local-wake/issues).
+## License
+
+MIT. See [LICENSE](LICENSE).
 
 ## Funding
 
