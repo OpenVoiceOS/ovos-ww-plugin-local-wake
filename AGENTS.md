@@ -37,7 +37,7 @@ uv pip install --python .venv/bin/python --prerelease=allow -e '.[test]' ruff
 
 - A missing `samples` key, a missing folder and a folder with no WAV file raise an error at load.
 - `buffer_seconds` shorter than the model window raises `ValueError`.
-- The default buffer is the longest recording plus 0.25 s, and at least 12400 samples.
+- The default buffer is the longest recording after the silence cut, plus 0.25 s, and at least 12400 samples.
 - A detection clears the buffer. `found_wake_word()` returns `True` once.
 - A buffer much quieter than the recordings is not compared.
 - `dtw_distance` equals a brute-force search over all paths.

@@ -32,11 +32,11 @@ flowchart TD
 
 ## Buffer length
 
-The buffer holds the length of the longest recording plus 0.25 s, and at least 0.775 s. DTW aligns the whole buffer with the whole recording. So one long recording changes the comparison for all the recordings. The `buffer_seconds` key sets the length in its place.
+The buffer holds the length of the longest recording after the silence cut, plus 0.25 s, and at least 0.775 s. DTW aligns the whole buffer with the whole recording. So one long recording changes the comparison for all the recordings. The `buffer_seconds` key sets the length in its place.
 
 ## Set the threshold
 
-The plugin logs the distance of a detection at the debug level. It logs nothing for a miss. To read the distance of each file, save this script as `distance.py`:
+The plugin logs the distance of a detection at the debug level. It logs nothing for a miss. To read the distance of each file, save this script as `distance.py`. The script sets `threshold` to 0, because a detection clears the buffer and hides the later distances.
 
 ```python
 import sys
@@ -45,7 +45,7 @@ import numpy as np
 
 from ovos_ww_plugin_local_wake import LocalWakeHotwordPlugin, read_wav
 
-engine = LocalWakeHotwordPlugin("hey computer", {"samples": "~/wakewords/hey_computer"})
+engine = LocalWakeHotwordPlugin("hey computer", {"samples": "~/wakewords/hey_computer", "threshold": 0})
 audio = np.pad(read_wav(sys.argv[1]), 16000)  # 1 s of silence on each side
 pcm = (audio * 32767).astype(np.int16).tobytes()
 

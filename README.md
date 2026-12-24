@@ -57,7 +57,7 @@ The plugin reads these keys from the entry of the wake word, under `hotwords`:
 |---|---|---|
 | `samples` | required | A folder of WAV recordings of the wake word, or a list of WAV paths |
 | `threshold` | `0.16` | A DTW distance below this value is a detection |
-| `buffer_seconds` | longest recording + 0.25 s, at least 0.775 s | Length of the audio that the plugin compares with the recordings |
+| `buffer_seconds` | longest recording + 0.25 s, at least 0.775 s | Length of the audio that the plugin compares with the recordings. The default measures each recording after the plugin cuts its silence |
 | `hop_seconds` | `0.25` | New audio between two comparisons |
 | `silence_db` | `20` | The plugin skips a buffer that is more than this many dB quieter than the quietest recording |
 

@@ -29,7 +29,7 @@ You can also make the class directly: `LocalWakeHotwordPlugin(key_phrase="hey my
 
 | Method | What it does |
 |---|---|
-| `update(chunk)` | Takes 16-bit mono PCM bytes at 16 kHz, and compares once for each full hop that is loud enough |
+| `update(chunk)` | Takes 16-bit mono PCM bytes at 16 kHz. After each full hop, it compares the buffer with the recordings, unless the buffer is too quiet |
 | `found_wake_word()` | Returns `True` once after a detection |
 | `reset()` | Clears the audio buffer and the detection |
 
