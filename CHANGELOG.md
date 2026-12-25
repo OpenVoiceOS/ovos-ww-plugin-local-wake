@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.2a2](https://github.com/OpenVoiceOS/ovos-ww-plugin-local-wake/tree/0.0.2a2) (2026-12-25)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-ww-plugin-local-wake/compare/0.0.2a1...0.0.2a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#5](https://github.com/OpenVoiceOS/ovos-ww-plugin-local-wake/pull/5) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.2a1](https://github.com/OpenVoiceOS/ovos-ww-plugin-local-wake/tree/0.0.2a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-ww-plugin-local-wake/compare/0.0.1a2...0.0.2a1)
